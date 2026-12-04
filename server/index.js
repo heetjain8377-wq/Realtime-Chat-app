@@ -5,6 +5,7 @@ const http = require("http");
 const { Server } = require("socket.io")
 const messageRoutes = require("./routes/messsageRoutes");
 const Message = require("./models/Message");
+const authRoutes = require("./routes/authRoutes");
 
 const connectDB = require("./config/db");
 
@@ -16,6 +17,7 @@ app.use(express.json());
 app.use(cors());
 
 app.use("/api/messages", messageRoutes);
+app.use("/api/auth", authRoutes);
 
 app.get("/api/health", (req, res) => {
     res.status(200).json({
