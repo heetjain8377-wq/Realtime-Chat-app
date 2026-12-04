@@ -3,6 +3,9 @@ import { useState } from "react"
 
 const API_URL = "http://localhost:5000/api/messages/";
 
+import { io } from "socket.io-client";
+const socket = io("http://localhost:5000");
+
 const App = () => {
 
   const [messages, setMessages] = useState([]);
@@ -24,22 +27,32 @@ const App = () => {
   const [sender, setSender] = useState("");
   const [message, setMessage] = useState("");
 
-  async function handleSend(){
-    if(!sender.trim() || !message.trim()) return;
+  async function handleSend() {
+    if (!sender.trim() || !message.trim()) return;
+    socket.emit("sendMessage", {sender, message});
+    setMessage("");
 
-    try {
-      await fetch(API_URL, {
-        method : "POST",
-        headers : {"Content-Type":"application/json"},
-        body : JSON.stringify({sender, message})
-      });
+    // try {
+    //   await fetch(API_URL, {
+    //     method: "POST",
+    //     headers: { "Content-Type": "application/json" },
+    //     body: JSON.stringify({ sender, message })
+    //   });
 
-      setMessage("");
-      loadMessages();
-    } catch (error) {
-      console.log("Error sending message", error)
-    }
+    //   setMessage("");
+    //   loadMessages();
+    // } catch (error) {
+    //   console.log("Error sending message", error)
+    // }
   }
+
+  useEffect(() => {
+    socket.on("receiveMessage", (newMessage) => {
+      setMessages((prev) => [...prev, newMessage]);
+    });
+
+    return () => socket.off("receiveMessage");
+  }, []);
 
   return (
     <div>
