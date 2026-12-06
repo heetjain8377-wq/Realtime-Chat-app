@@ -4,6 +4,7 @@ import { useState } from "react"
 const API_URL = "http://localhost:5000/api/messages/";
 
 import { io } from "socket.io-client";
+import Auth from "./Auth";
 const socket = io("http://localhost:5000");
 
 const App = () => {
@@ -56,6 +57,7 @@ const App = () => {
 
   return (
     <div>
+      <Auth onAuth={(token) => console.log("token :",token)}/>
       <h1>Chat App</h1>
       {messages.map((msg) => (
         <p key={msg._id}>
