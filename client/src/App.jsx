@@ -10,6 +10,7 @@ const App = () => {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
+  const [onlineUsers, setOnlineUsers] = useState([]);
 
   function handleAuth(newToken) {
     localStorage.setItem("token", newToken);
@@ -21,13 +22,14 @@ const App = () => {
     socket.disconnect();
     setMessages([]);
     setToken(null);
+    setOnlineUsers([]);
   }
 
   async function loadMessages() {
     try {
       const res = await fetch(API_URL, {
-        headers : {
-          "Authorization" : `Bearer ${token}`
+        headers: {
+          "Authorization": `Bearer ${token}`
         }
       });
       const data = await res.json();
@@ -49,6 +51,10 @@ const App = () => {
       setMessages((prev) => [...prev, newMessage]);
     });
 
+    socket.on("onlineUsers", (list) => {
+      setOnlineUsers(list);
+    })
+
     socket.on("connect_error", (err) => {
       if (err.message === "Authentication error") {
         handleLogout();
@@ -58,6 +64,7 @@ const App = () => {
     return () => {
       socket.off("receiveMessage");
       socket.off("connect_error");
+      socket.off("onlineUsers");
       socket.disconnect();
     };
   }, [token]);
@@ -76,6 +83,11 @@ const App = () => {
     <div>
       <h1>Chat App</h1>
       <button onClick={handleLogout}>Logout</button>
+
+      <h3>Online ({onlineUsers.length})</h3>
+      {onlineUsers.map((user) => (
+        <p key={user.id}>{user.name}</p>
+      ))}
 
       {messages.map((msg) => (
         <p key={msg._id}>

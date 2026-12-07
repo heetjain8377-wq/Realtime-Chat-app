@@ -65,7 +65,8 @@ function broadcastOnlineUsers(){
         }
     });
 
-    console.log(list);
+    //console.log(list);
+    io.emit("onlineUsers", list);
 };
 
 io.on("connection", (socket) => {
@@ -82,10 +83,10 @@ io.on("connection", (socket) => {
         })
     }
 
-    console.log(onlineUsers);
+    //console.log(onlineUsers);
     broadcastOnlineUsers();
     
-    // console.log("User connected : ", socket.id);
+    //console.log("User connected : ", socket.id);
 
     socket.on("sendMessage", async(data) => {
         try {
@@ -119,7 +120,7 @@ io.on("connection", (socket) => {
             }
         }
 
-        console.log(onlineUsers);
+        //console.log(onlineUsers);
         broadcastOnlineUsers();
 
         //console.log("User disconnected : ", socket.id);
