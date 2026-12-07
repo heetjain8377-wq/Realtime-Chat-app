@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const Message = require("../models/Message");
-const cat = require("cat");
+const authMiddleware = require("../middleware/authMiddleware");
 
-router.get("/", async function getMessages(res, res) {
+router.get("/", authMiddleware , async function getMessages(res, res) {
     try {
         const messages = await Message.find().sort({ createdAt: -1 });
 

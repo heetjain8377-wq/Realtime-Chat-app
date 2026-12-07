@@ -25,7 +25,11 @@ const App = () => {
 
   async function loadMessages() {
     try {
-      const res = await fetch(API_URL);
+      const res = await fetch(API_URL, {
+        headers : {
+          "Authorization" : `Bearer ${token}`
+        }
+      });
       const data = await res.json();
       setMessages(data.messages);
     } catch (error) {
