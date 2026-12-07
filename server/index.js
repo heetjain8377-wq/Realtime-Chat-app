@@ -9,6 +9,8 @@ const messageRoutes = require("./routes/messsageRoutes");
 const Message = require("./models/Message");
 const authRoutes = require("./routes/authRoutes");
 
+const onlineUsers = new Map();
+
 const connectDB = require("./config/db");
 
 const app = express();
@@ -51,10 +53,39 @@ io.use(async(socket, next) => {
     }catch(error){
         return next(new Error("Authentication error"));
     }
-})
+});
+
+function broadcastOnlineUsers(){
+    const users = Array.from(onlineUsers.entries());
+
+    const list = users.map((user) => {
+        return {
+            id : user[0],
+            name : user[1].name
+        }
+    });
+
+    console.log(list);
+};
 
 io.on("connection", (socket) => {
-    console.log("User connected : ", socket.id);
+
+    const userId = socket.user._id.toString();
+
+    if(onlineUsers.has(userId)){
+        const existing = onlineUsers.get(userId);
+        existing.count += 1;
+    }else{
+        onlineUsers.set(userId, {
+            name : socket.user.name,
+            count : 1
+        })
+    }
+
+    console.log(onlineUsers);
+    broadcastOnlineUsers();
+    
+    // console.log("User connected : ", socket.id);
 
     socket.on("sendMessage", async(data) => {
         try {
@@ -69,6 +100,8 @@ io.on("connection", (socket) => {
                 message : message.trim()
             });
 
+            // console.log("Message saved : ", savedMessage);
+
             io.emit("receiveMessage", savedMessage);
         } catch (error) {
             console.log(error);
@@ -76,7 +109,20 @@ io.on("connection", (socket) => {
     });
 
     socket.on("disconnect", () => {
-        console.log("User disconnected : ", socket.id);
+
+        if(onlineUsers.has(userId)){
+            const existing = onlineUsers.get(userId);
+            existing.count -= 1;
+
+            if(existing.count <= 0){
+                onlineUsers.delete(userId);
+            }
+        }
+
+        console.log(onlineUsers);
+        broadcastOnlineUsers();
+
+        //console.log("User disconnected : ", socket.id);
     });
 });
 
