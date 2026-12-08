@@ -1,16 +1,21 @@
 import { useState, useEffect } from "react";
 import { io } from "socket.io-client";
 import Auth from "./Auth";
+import { useRef } from "react";
 
 const API_URL = "http://localhost:5000/api/messages";
 
 const socket = io("http://localhost:5000", { autoConnect: false });
 
 const App = () => {
+
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [onlineUsers, setOnlineUsers] = useState([]);
+  const [userTyping, setUserTyping] = useState([]);
+
+  const typingTimeout = useRef(null);
 
   function handleAuth(newToken) {
     localStorage.setItem("token", newToken);
@@ -23,6 +28,7 @@ const App = () => {
     setMessages([]);
     setToken(null);
     setOnlineUsers([]);
+    setUserTyping([]);
   }
 
   async function loadMessages() {
@@ -61,10 +67,23 @@ const App = () => {
       }
     });
 
+    socket.on("userTyping", (name) => {
+      setUserTyping((prev) => {
+        if (prev.includes(name)) return prev;
+        return [...prev, name];
+      });
+    });
+
+    socket.on("userStoppedTyping", (name) => {
+      setUserTyping((prev) => prev.filter((n) => n !== name));
+    });
+
     return () => {
       socket.off("receiveMessage");
       socket.off("connect_error");
       socket.off("onlineUsers");
+      socket.off("userTyping");
+      socket.off("userStoppedTyping");
       socket.disconnect();
     };
   }, [token]);
@@ -72,7 +91,24 @@ const App = () => {
   function handleSend() {
     if (!message.trim()) return;
     socket.emit("sendMessage", { message });
+    socket.emit("stopTyping");
     setMessage("");
+  }
+
+  function handleInputChange(e) {
+    const value = e.target.value;
+    setMessage(value);
+
+    clearTimeout(typingTimeout.current);
+
+    if (value.trim()) {
+      socket.emit("typing");
+      typingTimeout.current = setTimeout(() => {
+        socket.emit("stopTyping");
+      }, 1500);
+    } else {
+      socket.emit("stopTyping");
+    }
   }
 
   if (!token) {
@@ -95,11 +131,15 @@ const App = () => {
         </p>
       ))}
 
+      {userTyping.length > 0 && (
+        <p>{userTyping.join(", ")} is typing...</p>
+      )}
+
       <input
         type="text"
         placeholder="Type a message..."
         value={message}
-        onChange={(e) => setMessage(e.target.value)}
+        onChange={handleInputChange}
       />
       <button onClick={handleSend}>Send</button>
     </div>

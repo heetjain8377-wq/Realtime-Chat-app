@@ -83,7 +83,7 @@ io.on("connection", (socket) => {
         })
     }
 
-    //console.log(onlineUsers);
+    console.log(onlineUsers);
     broadcastOnlineUsers();
     
     //console.log("User connected : ", socket.id);
@@ -93,7 +93,7 @@ io.on("connection", (socket) => {
             const message = data.message;
 
             if(!message || !message.trim()){
-                return console.log("Both required");
+                return console.log("Message is empty...");
             }
 
             const savedMessage = await Message.create({
@@ -109,6 +109,14 @@ io.on("connection", (socket) => {
         }
     });
 
+    socket.on("typing", () => {
+        socket.broadcast.emit("userTyping", socket.user.name);
+    });
+
+    socket.on("stopTyping", () => {
+        socket.broadcast.emit("userStoppedTyping", socket.user.name);
+    });
+
     socket.on("disconnect", () => {
 
         if(onlineUsers.has(userId)){
@@ -120,7 +128,9 @@ io.on("connection", (socket) => {
             }
         }
 
-        //console.log(onlineUsers);
+        socket.broadcast.emit("userStoppedTyping", socket.user.name);
+
+        console.log(onlineUsers);
         broadcastOnlineUsers();
 
         //console.log("User disconnected : ", socket.id);
