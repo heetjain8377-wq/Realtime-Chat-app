@@ -16,6 +16,7 @@ const App = () => {
   const [userTyping, setUserTyping] = useState([]);
 
   const typingTimeout = useRef(null);
+  const bottomRef = useRef(null)
 
   function handleAuth(newToken) {
     localStorage.setItem("token", newToken);
@@ -44,6 +45,10 @@ const App = () => {
       console.log("Error loading messages", error);
     }
   }
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [messages]);
 
   useEffect(() => {
     if (!token) return;
@@ -90,6 +95,7 @@ const App = () => {
 
   function handleSend() {
     if (!message.trim()) return;
+    clearTimeout(typingTimeout.current);
     socket.emit("sendMessage", { message });
     socket.emit("stopTyping");
     setMessage("");
@@ -130,6 +136,8 @@ const App = () => {
           <b>{msg.sender}:</b> {msg.message}
         </p>
       ))}
+
+      <div ref={bottomRef}></div>
 
       {userTyping.length > 0 && (
         <p>{userTyping.join(", ")} is typing...</p>

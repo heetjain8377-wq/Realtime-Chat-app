@@ -5,7 +5,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 router.get("/", authMiddleware , async function getMessages(res, res) {
     try {
-        const messages = await Message.find().sort({ createdAt: -1 });
+        const messages = await Message.find().sort({ createdAt: 1 });
 
         res.status(200).json({
             messages
