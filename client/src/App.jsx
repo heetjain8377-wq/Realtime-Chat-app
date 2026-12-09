@@ -1,11 +1,33 @@
 import { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import Auth from "./Auth";
+import "./App.css";
+import { API_URL, SOCKET_URL } from "./config";
 
-const API_URL = "http://localhost:5000/api/messages";
 const ROOMS = ["General", "Random", "Tech"];
 
-const socket = io("http://localhost:5000", { autoConnect: false });
+const socket = io(SOCKET_URL, { autoConnect: false });
+
+// reads your user id from the middle part of the JWT (display only, the server never trusts this)
+function getUserId(token) {
+  if (!token) return null;
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).id;
+  } catch {
+    return null;
+  }
+}
+
+// same name for both people, because the two ids are sorted first
+function dmRoom(idA, idB) {
+  return "dm:" + [idA, idB].sort().join(":");
+}
+
+function formatTime(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
 
 const App = () => {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
@@ -15,11 +37,19 @@ const App = () => {
   const [userTyping, setUserTyping] = useState([]);
   const [room, setRoom] = useState("General");
   const [roomLabel, setRoomLabel] = useState("General");
-
-  const myId = token ? JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id : null;
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const typingTimeout = useRef(null);
   const bottomRef = useRef(null);
+
+  const myId = getUserId(token);
+  const myName = onlineUsers.find((u) => u.id === myId)?.name;
+  const isPrivate = room.startsWith("dm:");
+
+  function toggleTheme() {
+    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  }
 
   function handleAuth(newToken) {
     localStorage.setItem("token", newToken);
@@ -35,6 +65,7 @@ const App = () => {
     setUserTyping([]);
     setRoom("General");
     setRoomLabel("General");
+    setMenuOpen(false);
   }
 
   async function loadMessages(roomName) {
@@ -49,9 +80,10 @@ const App = () => {
     } catch (error) {
       console.log("Error loading messages", error);
     }
-  };
+  }
 
   function handleJoinRoom(roomName, label = roomName) {
+    setMenuOpen(false);
     if (roomName === room) return;
 
     socket.emit("joinRoom", roomName);
@@ -60,12 +92,17 @@ const App = () => {
     setMessages([]);
     setUserTyping([]);
     loadMessages(roomName);
-  };
+  }
 
   function startPrivateChat(user) {
-    const roomName = "dm:" + [myId, user.id].sort().join(":");
-    handleJoinRoom(roomName, user.name);
-  };
+    handleJoinRoom(dmRoom(myId, user.id), user.name);
+  }
+
+  // theme: set on the <html> tag so the login screen gets it too
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -139,52 +176,131 @@ const App = () => {
   }
 
   if (!token) {
-    return <Auth onAuth={handleAuth} />;
+    return (
+      <div className="auth-page">
+        <button className="ghost theme-toggle" onClick={toggleTheme}>
+          {theme === "light" ? "Dark" : "Light"}
+        </button>
+        <Auth onAuth={handleAuth} />
+      </div>
+    );
   }
 
   return (
-    <div>
-      <h1>Chat App</h1>
-      <button onClick={handleLogout}>Logout</button>
-
-      <h3>Online ({onlineUsers.length})</h3>
-      {onlineUsers.map((user) =>
-        user.id === myId ? (
-          <p key={user.id}>{user.name} (you)</p>
-        ) : (
-          <p key={user.id}>
-            <button onClick={() => startPrivateChat(user)}>{user.name}</button>
-          </p>
-        )
+    <div className="app">
+      {menuOpen && (
+        <div className="backdrop" onClick={() => setMenuOpen(false)}></div>
       )}
 
-      <div>
-        {ROOMS.map((r) => (
-          <button key={r} onClick={() => handleJoinRoom(r)}>
-            {r === room ? `▶ ${r}` : r}
+      <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
+        <div className="brand">
+          <h1>Chat App</h1>
+          <button className="ghost" onClick={toggleTheme}>
+            {theme === "light" ? "Dark" : "Light"}
           </button>
-        ))}
-      </div>
+        </div>
 
-      <h2>{room.startsWith("dm:") ? `Private chat with ${roomLabel}` : `# ${room}`}</h2>
+        <section>
+          <h3 className="side-title">Rooms</h3>
+          <div className="list">
+            {ROOMS.map((r) => (
+              <button
+                key={r}
+                className={`row ${r === room ? "active" : ""}`}
+                onClick={() => handleJoinRoom(r)}
+              >
+                # {r}
+              </button>
+            ))}
+          </div>
+        </section>
 
-      {messages.map((msg) => (
-        <p key={msg._id}>
-          <b>{msg.sender}:</b> {msg.message}
-        </p>
-      ))}
+        <section className="grow">
+          <h3 className="side-title">Online ({onlineUsers.length})</h3>
+          <div className="list">
+            {onlineUsers.map((user) =>
+              user.id === myId ? (
+                <div key={user.id} className="row me">
+                  <span className="dot"></span>
+                  {user.name}
+                  <span className="tag">you</span>
+                </div>
+              ) : (
+                <button
+                  key={user.id}
+                  className={`row ${room === dmRoom(myId, user.id) ? "active" : ""}`}
+                  onClick={() => startPrivateChat(user)}
+                >
+                  <span className="dot"></span>
+                  {user.name}
+                </button>
+              )
+            )}
+          </div>
+        </section>
 
-      <div ref={bottomRef}></div>
+        <button className="logout" onClick={handleLogout}>
+          Log out
+        </button>
+      </aside>
 
-      {userTyping.length > 0 && <p>{userTyping.join(", ")} is typing...</p>}
+      <main className="chat">
+        <header className="chat-header">
+          <button
+            className="menu-btn"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+          >
+            ☰
+          </button>
+          <div>
+            <h2>{isPrivate ? roomLabel : `# ${room}`}</h2>
+            <p>{isPrivate ? "Private chat" : "Everyone in this room"}</p>
+          </div>
+        </header>
 
-      <input
-        type="text"
-        placeholder="Type a message..."
-        value={message}
-        onChange={handleInputChange}
-      />
-      <button onClick={handleSend}>Send</button>
+        <div className="messages">
+          {messages.length === 0 && (
+            <p className="empty">No messages yet. Say hello!</p>
+          )}
+
+          {messages.map((msg) => {
+            // newer messages carry senderId; older ones fall back to the name
+            const mine = msg.senderId ? msg.senderId === myId : msg.sender === myName;
+            return (
+              <div key={msg._id} className={`msg ${mine ? "mine" : "theirs"}`}>
+                {!mine && <span className="msg-sender">{msg.sender}</span>}
+                <div className="bubble">{msg.message}</div>
+                <span className="msg-time">{formatTime(msg.createdAt)}</span>
+              </div>
+            );
+          })}
+
+          <div ref={bottomRef}></div>
+        </div>
+
+        <div className="typing">
+          {userTyping.length > 0 && <span>{userTyping.join(", ")} is typing...</span>}
+        </div>
+
+        <form
+          className="input-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+        >
+          <input
+            type="text"
+            placeholder={`Message ${isPrivate ? roomLabel : "#" + room}`}
+            value={message}
+            onChange={handleInputChange}
+          />
+          <button type="submit" disabled={!message.trim()}>
+            Send
+          </button>
+        </form>
+      </main>
     </div>
   );
 };

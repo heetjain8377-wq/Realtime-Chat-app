@@ -1,6 +1,5 @@
-import { useState } from "react"
-
-const AUTH_URL = "http://localhost:5000/api/auth";
+import { useState } from "react";
+import { AUTH_URL } from "./config";
 
 const Auth = ({ onAuth }) => {
 
@@ -65,7 +64,7 @@ const Auth = ({ onAuth }) => {
                     onChange={(e) => setPassword(e.target.value)}
                 />
 
-                {error && <p>{error}</p>}
+                {error && <p className="error">{error}</p>}
 
                 <button type="submit">{isLogin? "Login":"Register"}</button>
                 <p onClick={() => setIsLogin(!isLogin)}>

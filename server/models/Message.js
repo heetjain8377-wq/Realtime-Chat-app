@@ -5,6 +5,10 @@ const messageSchema = new mongoose.Schema({
         type : String,
         required : true,
     },
+    senderId : {
+        type : String,
+        default : ""
+    },
     message : {
         type : String,
         required : true,

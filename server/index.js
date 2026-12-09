@@ -9,6 +9,7 @@ const messageRoutes = require("./routes/messsageRoutes");
 const Message = require("./models/Message");
 const authRoutes = require("./routes/authRoutes");
 const {ROOMS, canAccessRoom} = require("./utils/rooms");
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
 const onlineUsers = new Map();
 
@@ -19,7 +20,7 @@ const app = express();
 const server = http.createServer(app)
 
 app.use(express.json());
-app.use(cors());
+app.use(cors({ origin: CLIENT_URL }));
 
 app.use("/api/messages", messageRoutes);
 app.use("/api/auth", authRoutes);
@@ -31,7 +32,7 @@ app.get("/api/health", (req, res) => {
 });
 
 const io = new Server(server, {
-    cors : {origin : "http://localhost:5173"}
+  cors: { origin: CLIENT_URL },
 });
 
 io.use(async(socket, next) => {
@@ -110,6 +111,7 @@ io.on("connection", (socket) => {
             const savedMessage = await Message.create({
                 room : socket.currentRoom,
                 sender : socket.user.name,
+                senderId : userId,
                 message : message.trim()
             });
 
