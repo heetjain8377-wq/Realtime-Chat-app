@@ -14,6 +14,9 @@ const App = () => {
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [userTyping, setUserTyping] = useState([]);
   const [room, setRoom] = useState("General");
+  const [roomLabel, setRoomLabel] = useState("General");
+
+  const myId = token ? JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id : null;
 
   const typingTimeout = useRef(null);
   const bottomRef = useRef(null);
@@ -31,6 +34,7 @@ const App = () => {
     setOnlineUsers([]);
     setUserTyping([]);
     setRoom("General");
+    setRoomLabel("General");
   }
 
   async function loadMessages(roomName) {
@@ -45,17 +49,23 @@ const App = () => {
     } catch (error) {
       console.log("Error loading messages", error);
     }
-  }
+  };
 
-  function handleJoinRoom(roomName) {
+  function handleJoinRoom(roomName, label = roomName) {
     if (roomName === room) return;
 
     socket.emit("joinRoom", roomName);
     setRoom(roomName);
+    setRoomLabel(label);
     setMessages([]);
     setUserTyping([]);
     loadMessages(roomName);
-  }
+  };
+
+  function startPrivateChat(user) {
+    const roomName = "dm:" + [myId, user.id].sort().join(":");
+    handleJoinRoom(roomName, user.name);
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -138,9 +148,15 @@ const App = () => {
       <button onClick={handleLogout}>Logout</button>
 
       <h3>Online ({onlineUsers.length})</h3>
-      {onlineUsers.map((user) => (
-        <p key={user.id}>{user.name}</p>
-      ))}
+      {onlineUsers.map((user) =>
+        user.id === myId ? (
+          <p key={user.id}>{user.name} (you)</p>
+        ) : (
+          <p key={user.id}>
+            <button onClick={() => startPrivateChat(user)}>{user.name}</button>
+          </p>
+        )
+      )}
 
       <div>
         {ROOMS.map((r) => (
@@ -150,7 +166,7 @@ const App = () => {
         ))}
       </div>
 
-      <h2># {room}</h2>
+      <h2>{room.startsWith("dm:") ? `Private chat with ${roomLabel}` : `# ${room}`}</h2>
 
       {messages.map((msg) => (
         <p key={msg._id}>
