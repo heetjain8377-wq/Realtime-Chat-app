@@ -69,8 +69,12 @@ function broadcastOnlineUsers(){
     io.emit("onlineUsers", list);
 };
 
+const ROOMS = ["General", "Random", "Tech"];
+
 io.on("connection", (socket) => {
 
+    socket.join("General");
+    socket.currentRoom = "General";
     const userId = socket.user._id.toString();
 
     if(onlineUsers.has(userId)){
@@ -88,6 +92,14 @@ io.on("connection", (socket) => {
     
     //console.log("User connected : ", socket.id);
 
+    socket.on("joinRoom", (room) => {
+        if(!ROOMS.includes(room)) return;
+
+        socket.leave(socket.currentRoom);
+        socket.join(room);
+        socket.currentRoom = room;
+    });
+
     socket.on("sendMessage", async(data) => {
         try {
             const message = data.message;
@@ -97,24 +109,25 @@ io.on("connection", (socket) => {
             }
 
             const savedMessage = await Message.create({
+                room : socket.currentRoom,
                 sender : socket.user.name,
                 message : message.trim()
             });
 
             // console.log("Message saved : ", savedMessage);
 
-            io.emit("receiveMessage", savedMessage);
+            io.to(socket.currentRoom).emit("receiveMessage", savedMessage);
         } catch (error) {
             console.log(error);
         }
     });
 
     socket.on("typing", () => {
-        socket.broadcast.emit("userTyping", socket.user.name);
+        socket.to(socket.currentRoom).emit("userTyping", socket.user.name);
     });
 
     socket.on("stopTyping", () => {
-        socket.broadcast.emit("userStoppedTyping", socket.user.name);
+        socket.to(socket.currentRoom).emit("userStoppedTyping", socket.user.name);
     });
 
     socket.on("disconnect", () => {
@@ -128,7 +141,7 @@ io.on("connection", (socket) => {
             }
         }
 
-        socket.broadcast.emit("userStoppedTyping", socket.user.name);
+        socket.to(socket.currentRoom).emit("userStoppedTyping", socket.user.name);
 
         console.log(onlineUsers);
         broadcastOnlineUsers();

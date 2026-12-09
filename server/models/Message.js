@@ -9,6 +9,11 @@ const messageSchema = new mongoose.Schema({
         type : String,
         required : true,
         trim : true
+    },
+    room : {
+        type : String,
+        required : true,
+        default : "General"
     }
 },{
     timestamps : true
