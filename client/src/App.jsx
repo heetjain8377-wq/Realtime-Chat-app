@@ -1,22 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import Auth from "./Auth";
-import { useRef } from "react";
 
 const API_URL = "http://localhost:5000/api/messages";
+const ROOMS = ["General", "Random", "Tech"];
 
 const socket = io("http://localhost:5000", { autoConnect: false });
 
 const App = () => {
-
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [userTyping, setUserTyping] = useState([]);
+  const [room, setRoom] = useState("General");
 
   const typingTimeout = useRef(null);
-  const bottomRef = useRef(null)
+  const bottomRef = useRef(null);
 
   function handleAuth(newToken) {
     localStorage.setItem("token", newToken);
@@ -30,14 +30,15 @@ const App = () => {
     setToken(null);
     setOnlineUsers([]);
     setUserTyping([]);
+    setRoom("General");
   }
 
-  async function loadMessages() {
+  async function loadMessages(roomName) {
     try {
-      const res = await fetch(API_URL, {
+      const res = await fetch(`${API_URL}?room=${roomName}`, {
         headers: {
-          "Authorization": `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
       const data = await res.json();
       setMessages(data.messages);
@@ -46,14 +47,24 @@ const App = () => {
     }
   }
 
+  function handleJoinRoom(roomName) {
+    if (roomName === room) return;
+
+    socket.emit("joinRoom", roomName);
+    setRoom(roomName);
+    setMessages([]);
+    setUserTyping([]);
+    loadMessages(roomName);
+  }
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   useEffect(() => {
     if (!token) return;
 
-    loadMessages();
+    loadMessages("General");
 
     socket.auth = { token };
     socket.connect();
@@ -64,7 +75,7 @@ const App = () => {
 
     socket.on("onlineUsers", (list) => {
       setOnlineUsers(list);
-    })
+    });
 
     socket.on("connect_error", (err) => {
       if (err.message === "Authentication error") {
@@ -131,6 +142,16 @@ const App = () => {
         <p key={user.id}>{user.name}</p>
       ))}
 
+      <div>
+        {ROOMS.map((r) => (
+          <button key={r} onClick={() => handleJoinRoom(r)}>
+            {r === room ? `▶ ${r}` : r}
+          </button>
+        ))}
+      </div>
+
+      <h2># {room}</h2>
+
       {messages.map((msg) => (
         <p key={msg._id}>
           <b>{msg.sender}:</b> {msg.message}
@@ -139,9 +160,7 @@ const App = () => {
 
       <div ref={bottomRef}></div>
 
-      {userTyping.length > 0 && (
-        <p>{userTyping.join(", ")} is typing...</p>
-      )}
+      {userTyping.length > 0 && <p>{userTyping.join(", ")} is typing...</p>}
 
       <input
         type="text"
