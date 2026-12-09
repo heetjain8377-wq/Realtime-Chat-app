@@ -8,6 +8,7 @@ const { Server } = require("socket.io")
 const messageRoutes = require("./routes/messsageRoutes");
 const Message = require("./models/Message");
 const authRoutes = require("./routes/authRoutes");
+const {ROOMS, canAccessRoom} = require("./utils/rooms");
 
 const onlineUsers = new Map();
 
@@ -69,8 +70,6 @@ function broadcastOnlineUsers(){
     io.emit("onlineUsers", list);
 };
 
-const ROOMS = ["General", "Random", "Tech"];
-
 io.on("connection", (socket) => {
 
     socket.join("General");
@@ -93,7 +92,7 @@ io.on("connection", (socket) => {
     //console.log("User connected : ", socket.id);
 
     socket.on("joinRoom", (room) => {
-        if(!ROOMS.includes(room)) return;
+        if(!canAccessRoom(room, userId)) return;
 
         socket.leave(socket.currentRoom);
         socket.join(room);
