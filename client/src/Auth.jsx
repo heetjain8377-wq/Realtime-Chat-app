@@ -55,7 +55,7 @@ const Auth = ({ onAuth }) => {
                 {!isLogin && (
                     <input
                         type="tel"
-                        inputMode={numeric}
+                        inputMode="numeric"
                         placeholder="Phone number"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
