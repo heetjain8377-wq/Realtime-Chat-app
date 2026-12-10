@@ -3,6 +3,7 @@ const router = express.Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { cleanPhone }= require("../utils/phone");
 
 router.post("/register", async (req, res) => {
     try {
@@ -21,12 +22,10 @@ router.post("/register", async (req, res) => {
             return res.status(400).json({ message: "Invalid input" });
         }
 
-        const cleanPhone = phone.replace(/[\s-]/g, "");
+        const phoneClean = cleanPhone(phone);
 
-        if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-            return res.status(400).json({
-                message: "Enter a valid 10 digit mobile number"
-            });
+        if (!phoneClean) {
+            return res.status(400).json({ message: "Enter a valid 10 digit mobile number" });
         }
 
         const emailExists = await User.findOne({ email });
@@ -34,7 +33,7 @@ router.post("/register", async (req, res) => {
             return res.status(409).json({ message: "Email already registered" });
         }
 
-        const phoneExists = await User.findOne({ phone: cleanPhone });
+        const phoneExists = await User.findOne({ phone: phoneClean });
         if (phoneExists) {
             return res.status(409).json({ message: "Phone number already registered" });
         }
@@ -45,7 +44,7 @@ router.post("/register", async (req, res) => {
             name,
             email,
             password: hashedPassword,
-            phone: cleanPhone,
+            phone: phoneClean,
         });
 
         res.status(201).json({

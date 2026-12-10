@@ -10,6 +10,7 @@ const Message = require("./models/Message");
 const authRoutes = require("./routes/authRoutes");
 const {ROOMS, canAccessRoom} = require("./utils/rooms");
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const contactRoutes = require("./routes/contactRoutes");
 
 const onlineUsers = new Map();
 
@@ -24,6 +25,7 @@ app.use(cors({ origin: CLIENT_URL }));
 
 app.use("/api/messages", messageRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/contacts", contactRoutes);
 
 app.get("/api/health", (req, res) => {
     res.status(200).json({
