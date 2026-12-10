@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import Auth from "./Auth";
 import "./App.css";
-import { API_URL, SOCKET_URL } from "./config";
+import { API_URL, SOCKET_URL, CONTACT_URL } from "./config";
 
 const ROOMS = ["General", "Random", "Tech"];
 
@@ -39,6 +39,9 @@ const App = () => {
   const [roomLabel, setRoomLabel] = useState("General");
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contacts, setContacts] = useState([]);
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactError, setContactError] = useState("");
 
   const typingTimeout = useRef(null);
   const bottomRef = useRef(null);
@@ -66,6 +69,9 @@ const App = () => {
     setRoom("General");
     setRoomLabel("General");
     setMenuOpen(false);
+    setContacts([]);
+    setContactPhone("");
+    setContactError("");
   }
 
   async function loadMessages(roomName) {
@@ -79,6 +85,20 @@ const App = () => {
       setMessages(data.messages);
     } catch (error) {
       console.log("Error loading messages", error);
+    }
+  }
+
+  async function loadContacts() {
+    try {
+      const res = await fetch(CONTACT_URL, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      setContacts(data.contacts);
+    } catch (error) {
+      console.log("Error loading contacts", error);
     }
   }
 
@@ -112,6 +132,7 @@ const App = () => {
     if (!token) return;
 
     loadMessages("General");
+    loadContacts();
 
     socket.auth = { token };
     socket.connect();
@@ -157,6 +178,34 @@ const App = () => {
     socket.emit("sendMessage", { message });
     socket.emit("stopTyping");
     setMessage("");
+  }
+
+  async function handleAddContact(e) {
+    e.preventDefault();
+    setContactError("");
+
+    try {
+      const res = await fetch(CONTACT_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ phone: contactPhone }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setContactError(data.message);
+        return;
+      }
+
+      setContacts((prev) => [...prev, data]);
+      setContactPhone("");
+    } catch (error) {
+      setContactError("Could not add contact");
+    }
   }
 
   function handleInputChange(e) {
@@ -216,26 +265,40 @@ const App = () => {
         </section>
 
         <section className="grow">
-          <h3 className="side-title">Online ({onlineUsers.length})</h3>
+          <h3 className="side-title">Contacts ({contacts.length})</h3>
+
+           <form className="add-contact" onSubmit={handleAddContact}>
+            <input
+              type="tel"
+              inputMode="numeric"
+              placeholder="Add by phone number"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+            />
+            <button type="submit" disabled={!contactPhone.trim()}>
+              Add
+            </button>
+          </form>
+          {contactError && <p className="form-error">{contactError}</p>}
+
           <div className="list">
-            {onlineUsers.map((user) =>
-              user.id === myId ? (
-                <div key={user.id} className="row me">
-                  <span className="dot"></span>
-                  {user.name}
-                  <span className="tag">you</span>
-                </div>
-              ) : (
-                <button
-                  key={user.id}
-                  className={`row ${room === dmRoom(myId, user.id) ? "active" : ""}`}
-                  onClick={() => startPrivateChat(user)}
-                >
-                  <span className="dot"></span>
-                  {user.name}
-                </button>
-              )
+            {contacts.length === 0 && (
+              <p className="hint">No contacts yet. Add someone by their phone number.</p>
             )}
+
+            {contacts.map((c) => {
+              const isOnline = onlineUsers.some((u) => u.id === c.id);
+              return (
+                <button
+                  key={c.id}
+                  className={`row ${room === dmRoom(myId, c.id) ? "active" : ""}`}
+                  onClick={() => startPrivateChat(c)}
+                >
+                  <span className={`dot ${isOnline ? "" : "offline"}`}></span>
+                  {c.name}
+                </button>
+              );
+            })}
           </div>
         </section>
 

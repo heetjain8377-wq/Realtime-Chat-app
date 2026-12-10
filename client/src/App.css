@@ -464,17 +464,75 @@ button.row:hover {
   }
 
   .input-bar input {
-    font-size: 16px; /* stops phones from zooming in when you tap the box */
+    font-size: 16px;
+    /* stops phones from zooming in when you tap the box */
   }
 
   .msg {
     max-width: 85%;
   }
+
+  .add-contact input {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   button,
   .sidebar {
     transition: none;
   }
+}
+
+.dot.offline {
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.hint {
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.add-contact {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+
+.add-contact input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  outline: none;
+}
+
+.add-contact input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.add-contact button {
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.add-contact button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.form-error {
+  margin: 0 10px 8px;
+  font-size: 13px;
+  color: var(--danger);
 }
