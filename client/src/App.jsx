@@ -125,6 +125,16 @@ const App = () => {
   }, [theme]);
 
   useEffect(() => {
+    if(contactError === "") return;
+
+    const timer = setTimeout(() => {
+      setContactError("");
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  },[contactError]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
