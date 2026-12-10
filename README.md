@@ -55,7 +55,7 @@ You need Node.js and a MongoDB connection string (a free MongoDB Atlas cluster w
 
 ```bash
 git clone https://github.com/heetjain8377-wq/Realtime-Chat-app.git
-cd REPO-NAME
+cd Realtime-Chat-app
 ```
 
 **Server**
